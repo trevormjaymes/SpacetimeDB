@@ -45,7 +45,8 @@ hostname.workspace = true
 http.workspace = true
 log.workspace = true
 netstat2.workspace = true
-openssl.workspace = true
+# sotto fork: removed the openssl dep — it was declared but never referenced anywhere in this crate,
+# so dropping it takes OpenSSL out of the host build entirely (core's keygen is now pure-Rust p256).
 parse-size.workspace = true
 prometheus.workspace = true
 scopeguard.workspace = true

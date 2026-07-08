@@ -75,7 +75,11 @@ log.workspace = true
 memchr.workspace = true
 nohash-hasher.workspace = true
 once_cell.workspace = true
-openssl.workspace = true
+# sotto fork: openssl was used ONLY by auth::EcKeyPair::generate to make the JWT P-256 keypair. It is
+# replaced by pure-Rust p256 keygen so the host links no OpenSSL; openssl is now a dev-dependency for
+# the (test-only) EC helpers in auth::token_validation.
+p256 = { version = "0.13", features = ["pkcs8", "pem"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
 parking_lot.workspace = true
 paste.workspace = true
 pin-project-lite.workspace = true
@@ -151,6 +155,9 @@ perfmap = []
 core-pinning = []
 
 [dev-dependencies]
+# sotto fork: openssl kept ONLY for the EC test helpers in auth::token_validation (test-only). Not
+# compiled into the host binary.
+openssl.workspace = true
 spacetimedb-lib = { path = "../lib", features = ["proptest", "test"] }
 spacetimedb-sats = { path = "../sats", features = ["proptest"] }
 spacetimedb-commitlog = { path = "../commitlog", features = ["test"] }

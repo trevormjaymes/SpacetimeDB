@@ -1,7 +1,7 @@
 use jsonwebtoken::{DecodingKey, EncodingKey};
-use openssl::ec::{EcGroup, EcKey};
-use openssl::nid::Nid;
-use openssl::pkey::PKey;
+// sotto fork: pure-Rust P-256 keygen (replaces openssl) so the host links no OpenSSL. Verified a
+// drop-in: p256's PKCS#8/SPKI PEM output round-trips through jsonwebtoken ES256 sign/verify.
+use p256::pkcs8::{EncodePrivateKey, EncodePublicKey};
 use spacetimedb_paths::cli::{PrivKeyPath, PubKeyPath};
 
 use crate::config::CertificateAuthority;
@@ -91,20 +91,22 @@ impl EcKeyPair {
     }
 
     pub fn generate() -> anyhow::Result<Self> {
-        // Create a new EC group from a named curve.
-        let group = EcGroup::from_curve_name(Nid::X9_62_PRIME256V1)?;
+        // sotto fork: pure-Rust P-256 keygen (was openssl EcKey::generate + PKey PEM export). The
+        // output contract is unchanged — PKCS#8 PEM private + SPKI PEM public — so `JwtKeys::new`
+        // (jsonwebtoken `from_ec_pem`, ES256) consumes it exactly as before.
+        let secret = p256::SecretKey::random(&mut rand_core::OsRng);
 
-        // Create a new EC key with the specified group.
-        let eckey = EcKey::generate(&group)?;
+        // Private key in PKCS#8 PEM ("-----BEGIN PRIVATE KEY-----"), matching `private_key_to_pem_pkcs8`.
+        let private_key_bytes = secret
+            .to_pkcs8_pem(p256::pkcs8::LineEnding::LF)?
+            .as_bytes()
+            .to_vec();
 
-        // Create a new PKey from the EC key.
-        let pkey = PKey::from_ec_key(eckey.clone())?;
-
-        // Get the private key in PKCS#8 PEM format & write it.
-        let private_key_bytes = pkey.private_key_to_pem_pkcs8()?;
-
-        // Get the public key in PEM format & write it.
-        let public_key_bytes = eckey.public_key_to_pem()?;
+        // Public key in SPKI PEM ("-----BEGIN PUBLIC KEY-----"), matching `public_key_to_pem`.
+        let public_key_bytes = secret
+            .public_key()
+            .to_public_key_pem(p256::pkcs8::LineEnding::LF)?
+            .into_bytes();
 
         Ok(Self {
             public_key_bytes,
